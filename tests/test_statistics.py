@@ -65,6 +65,14 @@ def test_trips_known_before_the_connection_broke_are_kept():
     assert spans(gaps) == [("6 11:14", "10 18:59", 160)]
 
 
+def test_an_outing_that_loses_the_connection_is_part_of_the_gap():
+    """Its first trip is known, and the charger shows the car home days later; in between it drove unseen."""
+    drives = [WEEK[0], Drive("6 10:00", "6 10:30", 20, home=False), *WEEK[3:]]
+    outings, gaps = history(Car(drives, OFFLINE, charges=[("8 22:00", "9 02:00")]))
+    assert shown(outings) == AROUND
+    assert spans(gaps) == [("5 10:30", "10 18:59", 120)]
+
+
 def test_a_gap_lasts_until_the_return_when_the_car_is_on_the_road():
     drives = [*WEEK[:5], Drive("10 18:30", "10 18:50", 10, home=False), Drive("10 21:00", "10 21:30", 15, home=True)]
     assert spans(history(Car(drives, OFFLINE), "10 20:00")[1]) == [("5 10:30", None, 170)]

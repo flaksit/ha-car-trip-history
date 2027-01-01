@@ -74,7 +74,7 @@ Fields are only added. Levels are in battery points, from 0 to 100; so is energy
 | `km` | Driven in that time |
 | `asked`, `asked_at`, `not_at_hyundai` | Not used yet |
 
-An outing with such km is not in `outings`. So for the days in a gap the history does not tell whether the car was home.
+Nothing that begins in a gap is in `outings`: `km` includes what is known of it. So for the days in a gap the history does not tell whether the car was home.
 
 ### status
 
@@ -85,7 +85,7 @@ An outing with such km is not in `outings`. So for the days in a gap the history
 
 ## How it works
 
-- **When**: the app looks every 5 minutes whether there is news of the car, and then runs. It also runs every night, and when it starts. If the database does not answer, it tries again after 5 minutes.
+- **When**: the app looks every 5 minutes whether there is news of the car, and then runs. It also runs every night, and when it starts. If the database does not answer, or has no states of one of the entities in the options, it tries again after 5 minutes.
 - **What**: a run rebuilds the last 21 days and the outing at their start, in one transaction: a reader sees the history of before or the new one. It starts earlier if the car had no connection since. The first run rebuilds everything. The log names every outing and gap that is new, gone or changed.
 - **Km** are those of the odometer. **Times** come from the trip log, and for a trip that it misses from the time of the car's position. Whether the car was **home** comes from the tracker and the charger.
 - **Energy** is the km times the consumption of that day, steadied with 80 km at the mean of the month. Days over 150 km are not in that mean. A month with less than 200 km is filled up with the month before.

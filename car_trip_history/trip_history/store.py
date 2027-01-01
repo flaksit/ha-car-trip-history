@@ -113,8 +113,13 @@ def status(conn: psycopg.Connection) -> Status | None:
     return Status(*row) if row else None
 
 
-def last_return(conn: psycopg.Connection, before: dt.datetime) -> dt.datetime | None:
-    row = conn.execute("SELECT max(back_at) FROM car_history.outings WHERE back_at <= %s", (before,)).fetchone()
+def last_return(
+    conn: psycopg.Connection, before: dt.datetime, left_before: dt.datetime | None = None
+) -> dt.datetime | None:
+    """The last return until `before`, or a later one of an outing that left before `left_before`."""
+    row = conn.execute(
+        "SELECT max(back_at) FROM car_history.outings WHERE back_at <= %s OR left_at < %s", (before, left_before)
+    ).fetchone()
     return row[0] if row else None
 
 

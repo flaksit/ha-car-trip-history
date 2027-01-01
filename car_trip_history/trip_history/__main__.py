@@ -12,7 +12,7 @@ import psycopg
 
 from . import publish, sources, store
 from .options import Options
-from .rebuild import connect, rebuild
+from .rebuild import NoData, connect, rebuild
 
 LOG = logging.getLogger("trip_history")
 WAIT = 300  # s between two looks at the database
@@ -21,7 +21,11 @@ WAIT = 300  # s between two looks at the database
 def run(options: Options, since: dt.date | None) -> None:
     begin = dt.datetime.combine(since, dt.time(), options.tz) if since else None
     with connect(options) as conn:
-        rebuild(conn, options, os.environ.get("APP_VERSION", "dev"), dt.datetime.now(dt.UTC), begin)
+        try:
+            rebuild(conn, options, os.environ.get("APP_VERSION", "dev"), dt.datetime.now(dt.UTC), begin)
+        except NoData as error:
+            LOG.error("%s", error)
+            sys.exit(1)
 
 
 def watch(options: Options) -> None:

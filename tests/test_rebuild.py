@@ -1,5 +1,6 @@
 """The app against a real PostgreSQL. Set TEST_DATABASE to one where it may make databases and roles."""
 
+import dataclasses
 import datetime as dt
 import json
 import logging
@@ -12,7 +13,9 @@ from recorder import fetch_later, record, utc
 from test_statistics import OFFLINE, WEEK
 from trip_history import rebuild as module
 from trip_history import sources, store
-from trip_history.rebuild import rebuild
+from trip_history.__main__ import main
+from trip_history.options import Options
+from trip_history.rebuild import NoData, rebuild
 
 # A month: first some days without connection, later an errand every day.
 LONG = Car(
@@ -143,7 +146,9 @@ def test_what_the_states_no_longer_tell_stays(admin, conn, options):
     record(admin, LONG)
     rebuild(conn, options, "1", utc(at("31 12:00")))
     before = everything(conn), store.status(conn)
-    admin.execute("DELETE FROM states WHERE last_updated < %s", (utc(at("14 12:00")),))
+    admin.execute(
+        "DELETE FROM states WHERE last_updated < %s AND entity_id <> 'sensor.charger_energy'", (utc(at("14 12:00")),)
+    )
     rebuild(conn, options, "1", utc(at("31 12:00")), dt.datetime(2030, 3, 1, tzinfo=TZ))
     assert [o.left_at for o in everything(conn)[0]] == [o.left_at for o in before[0][0]]
     after = store.status(conn)
@@ -175,10 +180,42 @@ def test_trips_drop_out_of_the_oldest_day_of_the_statistics(admin, conn, options
     assert everything(conn) == before
 
 
-def test_without_any_data(conn, options, caplog):
-    rebuild(conn, options, "1", utc(at("5 12:00")))
-    assert "No readings" in caplog.text
+def test_an_outing_of_which_the_start_is_deleted_stays(admin, conn, options):
+    drives = [
+        Drive("2 10:00", "2 11:00", 50, home=True),
+        Drive("4 10:00", "4 14:00", 300, home=False),
+        Drive("9 10:00", "9 14:00", 300, home=True),
+        Drive("20 10:00", "20 11:00", 50, home=True),
+    ]
+    record(admin, Car(drives, end="31 12:00"))
+    rebuild(conn, options, "1", utc(at("31 12:00")))
+    before = everything(conn)
+    admin.execute(
+        "DELETE FROM states WHERE last_updated < %s AND entity_id <> 'sensor.charger_energy'", (utc(at("7 12:00")),)
+    )
+    rebuild(conn, options, "1", utc(at("31 12:00")), dt.datetime(2030, 3, 1, tzinfo=TZ))
+    assert [(o.left_at, o.km) for o in everything(conn)[0]] == [(o.left_at, o.km) for o in before[0]]
+
+
+def test_a_wrong_entity_fails_the_run(admin, conn, options):
+    record(admin, Car(WEEK), until="6 00:00")
+    wrong = dataclasses.replace(options, tracker_entity="device_tracker.kar")
+    with pytest.raises(NoData, match=r"no states of device_tracker\.kar$"):
+        rebuild(conn, wrong, "1", utc(at("6 00:00")))
     assert store.status(conn) is None
+
+
+def test_a_run_without_data_ends_with_an_error(admin, options, monkeypatch, caplog):
+    """So the app does not report it as a good run."""
+    monkeypatch.setattr("sys.argv", ["trip_history", "rebuild"])
+    monkeypatch.setattr(Options, "load", lambda: options)
+    monkeypatch.setattr("os.nice", lambda by: 0)
+    with psycopg.connect(admin.info.dsn, password="made-up", user="car_history") as own:
+        store.prepare(own, [])
+    with pytest.raises(SystemExit) as end:
+        main()
+    assert end.value.code == 1
+    assert "no states of sensor.car_data" in caplog.text
 
 
 def test_rights(admin, conn, options):

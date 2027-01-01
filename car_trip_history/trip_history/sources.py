@@ -40,6 +40,19 @@ def newest(conn: psycopg.Connection, options: Options) -> tuple[Any, ...]:
     )
 
 
+def without_states(conn: psycopg.Connection, options: Options) -> list[str]:
+    """The entities of the options that the database does not have, as when a name is wrong."""
+    entities = [options.car_entity, options.trips_entity, options.statistics_entity, options.tracker_entity]
+    if options.charger_energy_entity:
+        entities.append(options.charger_energy_entity)
+    rows = conn.execute(
+        """SELECT e FROM unnest(%s::text[]) AS e
+        WHERE NOT EXISTS (SELECT 1 FROM public.states WHERE entity_id = e)""",
+        (entities,),
+    ).fetchall()
+    return [row[0] for row in rows]
+
+
 def first_reading(conn: psycopg.Connection, options: Options) -> dt.datetime | None:
     row = conn.execute(
         "SELECT min(last_updated) FROM public.states WHERE entity_id = %s", (options.car_entity,)

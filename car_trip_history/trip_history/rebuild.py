@@ -13,6 +13,12 @@ from .reconstruct import Outing, charging, find_outings, find_trips
 from .statistics import Consumption, Gap, split_gaps, used_points
 
 LOG = logging.getLogger(__name__)
+
+
+class NoData(Exception):
+    """The run has nothing to work with. It counts as failed, so that the alert on the last good run tells."""
+
+
 # Data of the car that comes later than this changes nothing by itself.
 WINDOW = dt.timedelta(days=21)
 # The states are read from this long before the window, so that what happens at its start is seen whole.
@@ -44,11 +50,13 @@ def rebuild(
     """Rebuild the window, from `since` if that is earlier. Without a history: everything."""
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (LOCK,))
+        if missing := sources.without_states(conn, options):
+            raise NoData(f"The database has no states of {', '.join(missing)}")
         status = store.status(conn)
         settled = now - WINDOW
-        # Of outings before the first state nothing can be rebuilt: they stay as they are.
+        # Of outings that began before the first state nothing can be rebuilt, or only a part: they stay as they are.
         begin = sources.first_reading(conn, options)
-        floor = store.last_return(conn, begin) if begin else None
+        floor = store.last_return(conn, begin, begin - REACH) if begin else None
         # After a time without connection the window has to start before it.
         target = min(t for t in (settled, status.covered_until, since) if t) if status else None
         while True:
@@ -57,8 +65,7 @@ def rebuild(
                 start = floor
             read = sources.read(conn, options, start - LEAD if start else None, now)
             if not read.readings:
-                LOG.warning("No readings of %s in the database", options.car_entity)
-                return
+                raise NoData(f"No readings of the car in the states of {options.car_entity}")
             outings, gaps, cut = _rebuilt(read, options, start)
             if cut is None or start == floor:
                 break

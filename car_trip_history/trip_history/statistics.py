@@ -101,7 +101,13 @@ def split_gaps(
         if start is None:
             kept.append(outing)
         else:
-            gaps.append(Gap(start, outing.back, outing.km))
+            km = outing.km
+            # What is known after the gap began does not stand on its own: nothing tells what came right after it.
+            while kept and kept[-1].left >= start:
+                km += kept.pop().km
+            while gaps and gaps[-1].start >= start:
+                km += gaps.pop().km
+            gaps.append(Gap(start, outing.back, km))
         if outing.back is not None:
             returns.append(outing.back)
     return kept, gaps
