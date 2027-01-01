@@ -1,0 +1,45 @@
+name: Car Trip History
+version: "0.1.0"
+slug: car_trip_history
+description: One history of a car's trips, rebuilt from what Home Assistant recorded in TimescaleDB
+url: https://github.com/flaksit/ha-car-trip-history
+arch:
+  - aarch64
+  - amd64
+startup: application
+# For the sensor through MQTT, which Home Assistant passes to the broker.
+homeassistant_api: true
+services:
+  - mqtt:want
+options:
+  db_host: b872f4a0-timescaledb
+  db_port: 5432
+  db_name: homeassistant
+  db_user: car_history
+  db_password: null
+  readers:
+    - homeassistant_ro
+  car_entity: null
+  trips_entity: null
+  statistics_entity: null
+  tracker_entity: null
+  points_per_kwh: null
+  trip_minutes: 10
+  trip_minutes_per_km: 1
+schema:
+  db_host: str
+  db_port: port
+  db_name: str
+  db_user: str
+  db_password: password
+  readers:
+    - str
+  car_entity: str
+  trips_entity: str
+  statistics_entity: str
+  tracker_entity: str
+  charger_energy_entity: str?
+  points_per_kwh: float(0.1,10)
+  trip_minutes: float(0,60)
+  trip_minutes_per_km: float(0.3,5)
+  time_zone: str?

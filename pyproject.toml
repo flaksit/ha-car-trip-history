@@ -1,0 +1,29 @@
+[project]
+name = "ha-car-trip-history"
+# Not used: car_trip_history/config.yaml carries the version.
+version = "0"
+requires-python = ">=3.14"
+
+[dependency-groups]
+dev = [
+    "basedpyright==1.40.3",
+    # The same as in car_trip_history/requirements.txt.
+    "psycopg[binary]==3.3.11",
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[tool.pytest]
+pythonpath = ["car_trip_history", "tests"]
+testpaths = ["tests"]
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
+reportMissingTypeArgument = "error"
+extraPaths = ["car_trip_history", "tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "DTZ", "G", "RUF", "SIM"]
