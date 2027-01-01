@@ -128,7 +128,8 @@ def _log(conn: psycopg.Connection, options: Options, since: dt.datetime | None, 
 def _statistics(
     conn: psycopg.Connection, options: Options, since: dt.datetime | None, until: dt.datetime
 ) -> dict[dt.date, tuple[float, float]]:
-    # A day is in many states; the last one is right about it. So one state per day will do.
+    # A day is in many states, and its km grow as trips come in; so one state per day will do. The most km count, not
+    # the last ones: the car lists some weeks, and from the oldest day in that list trips already drop out.
     rows = conn.execute(
         """
         SELECT DISTINCT ON (day) day::date, (v->>'distance')::float8, (v->>'total_consumed')::float8 / 1000
@@ -138,7 +139,7 @@ def _statistics(
               ORDER BY date_trunc('day', last_updated), last_updated DESC) AS s,
              jsonb_each(attributes) AS days(day, v)
         WHERE day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND v ? 'distance' AND v ? 'total_consumed'
-        ORDER BY day, last_updated DESC""",
+        ORDER BY day, (v->>'distance')::float8 DESC, last_updated DESC""",
         {
             "entity": options.statistics_entity,
             "since": since - STATISTICS_BACK if since else dt.datetime.min.replace(tzinfo=dt.UTC),

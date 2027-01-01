@@ -1,6 +1,7 @@
 """The app against a real PostgreSQL. Set TEST_DATABASE to one where it may make databases and roles."""
 
 import datetime as dt
+import json
 import logging
 from typing import Any
 
@@ -158,6 +159,20 @@ def test_the_energy_of_the_month_reaches_outings_before_the_window(admin, conn, 
     rebuild(conn, options, "1", utc(at("31 12:05")))
     first = store.load(conn, store.OutingRow, None)[0]
     assert first.used_pct == first.to_recharge_pct == pytest.approx(25 * 0.15 * 1.5, abs=0.01)
+
+
+def test_trips_drop_out_of_the_oldest_day_of_the_statistics(admin, conn, options):
+    record(admin, LONG)
+    rebuild(conn, options, "1", utc(at("30 12:00")))
+    before = everything(conn)
+    day = utc(at("5 12:00")).date()
+    admin.execute(
+        "INSERT INTO states VALUES (%s, %s, 'sensor.car_statistics', '1', %s)",
+        (utc(at("30 23:00")), utc(at("30 23:00")), json.dumps({str(day): {"distance": 1, "total_consumed": 900}})),
+    )
+    conn.execute("TRUNCATE car_history.outings, car_history.trips, car_history.gaps, car_history.status")
+    rebuild(conn, options, "1", utc(at("30 23:05")))
+    assert everything(conn) == before
 
 
 def test_without_any_data(conn, options, caplog):
