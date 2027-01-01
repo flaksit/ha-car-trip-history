@@ -1,0 +1,43 @@
+configuration:
+  db_host:
+    name: Database host
+    description: The TimescaleDB app, or any other PostgreSQL with the tables of the TimescaleDB recorder
+  db_port:
+    name: Database port
+  db_name:
+    name: Database name
+  db_user:
+    name: Database user
+    description: The role that owns the schema car_history
+  db_password:
+    name: Database password
+  readers:
+    name: Readers
+    description: Database roles that may read the history
+  car_entity:
+    name: Car data
+    description: The data entity of kia_uvo, which holds all that the car sent in its attributes
+  trips_entity:
+    name: Trip log
+    description: The sensor of kia_uvo with the trips of a day
+  statistics_entity:
+    name: Driving statistics
+    description: The sensor of kia_uvo with the km and the consumption of every day
+  tracker_entity:
+    name: Location
+    description: The location of the car, home or away
+  charger_energy_entity:
+    name: Energy of the charger
+    description: "Optional: the energy counter of the charger at home, in kWh. While it delivers, the car is at home"
+  points_per_kwh:
+    name: Battery points per kWh
+    description: How many points the battery level falls per kWh that the car says it consumed. About 100 divided by the usable capacity in kWh; better measured
+  trip_minutes:
+    name: Minutes per trip
+    description: How long a trip that is not in the log took, apart from its km
+  trip_minutes_per_km:
+    name: Minutes per km
+    description: How long such a trip took per km
+  time_zone:
+    name: Time zone of the car
+    description: "For example Europe/Paris. Empty: that of Home Assistant"
